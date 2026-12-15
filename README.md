@@ -1,3 +1,11 @@
+> **Ce fork (Mow910/idfm) corrige un bug bloquant de l'amont** : depuis le 2026-12-01, l'API PRIM renvoie ses
+> horodatages avec un décalage UTC (`2026-12-15T06:49:22.199+01:00`) au lieu du suffixe `Z`, ce qui faisait
+> planter toute l'intégration (`ValueError: time data ... does not match format '%Y-%m-%dT%H:%M:%S.%fZ'`,
+> issues amont droso-hass/idfm#50 et #54).
+> Le client `idfm-api` 1.3.1 (dernière version publiée, 2024) est donc **embarqué dans
+> `custom_components/idfm/idfm_api/`** avec un parseur ISO-8601 tolérant, et `requirements` est vide.
+> Rien d'autre ne change.
+
 # Ile de france mobilités integration for Home Assistant
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Default-41BDF5.svg?style=for-the-badge)](https://github.com/hacs/integration)
