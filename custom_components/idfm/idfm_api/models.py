@@ -21,17 +21,22 @@ def _parse_navitia(value):
 
 
 def _parse_iso(value):
-    """Parse a PRIM timestamp: '2026-12-15T06:49:22.199Z' (UTC) or '...+01:00' (offset), fraction optional.
+    """Parse a PRIM timestamp, never raising: '' or garbage gives None.
 
     PRIM changed the format of its SIRI timestamps on 2026-12-01 (UTC offset instead of a trailing Z),
-    which crashed every parse of the traffic info and of the next schedules.
+    and sometimes sends an empty Expected*Time for a vehicle without a real-time estimate.
     """
-    if value is None:
+    if not value:
         return None
     text = str(value).strip()
+    if not text:
+        return None
     if text.endswith("Z"):
         text = f"{text[:-1]}+00:00"
-    parsed = datetime.fromisoformat(text)
+    try:
+        parsed = datetime.fromisoformat(text)
+    except ValueError:
+        return None
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=timezone.utc)
     return parsed.astimezone(timezone.utc)
@@ -222,15 +227,12 @@ class TrafficData:
             note = ""
 
         sch = None
-        if "ExpectedArrivalTime" in data["MonitoredVehicleJourney"]["MonitoredCall"]:
-            sch = _parse_iso(data["MonitoredVehicleJourney"]["MonitoredCall"]["ExpectedArrivalTime"])
-        elif (
-            "ExpectedDepartureTime" in data["MonitoredVehicleJourney"]["MonitoredCall"]
-        ):
-            sch = _parse_iso(data["MonitoredVehicleJourney"]["MonitoredCall"][
-                    "ExpectedDepartureTime"
-                ])
-        else:
+        call = data["MonitoredVehicleJourney"]["MonitoredCall"]
+        if call.get("ExpectedArrivalTime"):
+            sch = _parse_iso(call["ExpectedArrivalTime"])
+        elif call.get("ExpectedDepartureTime"):
+            sch = _parse_iso(call["ExpectedDepartureTime"])
+        if sch is None:
             return None
 
         try:

@@ -176,8 +176,12 @@ class IDFMApi:
             response = await self.__request(request)
 
         ret = []
-        for i in response["MonitoredStopVisit"]:
-            d = TrafficData.from_json(i)
+        for i in response.get("MonitoredStopVisit") or []:
+            try:
+                d = TrafficData.from_json(i)
+            except Exception:  # noqa: BLE001 - one malformed visit must not empty the whole list
+                _LOGGER.debug("Skipping a malformed MonitoredStopVisit", exc_info=True)
+                continue
             if (
                 d
                 and (direction_name is None or d.direction == direction_name)
@@ -242,8 +246,11 @@ class IDFMApi:
             f"https://prim.iledefrance-mobilites.fr/marketplace/general-message?LineRef=STIF:Line::{line_id}:"
         )
         if data:
-            for i in data["InfoMessage"]:
-                ret.append(InfoData.from_json(i))
+            for i in data["InfoMessage"] or []:
+                try:
+                    ret.append(InfoData.from_json(i))
+                except Exception:  # noqa: BLE001 - one malformed message must not hide the others
+                    _LOGGER.debug("Skipping a malformed InfoMessage", exc_info=True)
         return ret
 
     async def get_line_reports(
@@ -263,13 +270,16 @@ class IDFMApi:
             f"https://prim.iledefrance-mobilites.fr/marketplace/v2/navitia/lines%2Fline%3AIDFM%3A{line_id}/line_reports"
         )
         if data:
-            for i in data["disruptions"]:
+            for i in data["disruptions"] or []:
                 if (
                     not exclude_elevator
                     or "tags" not in i
                     or "Ascenseur" not in i["tags"]
                 ):
-                    ret.append(ReportData.from_json(i))
+                    try:
+                        ret.append(ReportData.from_json(i))
+                    except Exception:  # noqa: BLE001 - one malformed disruption must not hide the others
+                        _LOGGER.debug("Skipping a malformed disruption", exc_info=True)
         return ret
 
     async def get_lines(
