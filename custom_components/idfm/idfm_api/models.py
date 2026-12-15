@@ -8,6 +8,18 @@ from .utils import strip_html
 
 
 
+def _parse_navitia(value):
+    """Parse a navitia period bound: '20261215T064922' (basic ISO) or a full ISO-8601 string."""
+    if value is None:
+        return None
+    text = str(value).strip()
+    try:
+        parsed = datetime.strptime(text, "%Y%m%dT%H%M%S")
+    except ValueError:
+        return _parse_iso(text)
+    return parsed.replace(tzinfo=ZoneInfo("Europe/Paris"))
+
+
 def _parse_iso(value):
     """Parse a PRIM timestamp: '2026-12-15T06:49:22.199Z' (UTC) or '...+01:00' (offset), fraction optional.
 
@@ -161,12 +173,8 @@ class ReportData:
         for i in data["application_periods"]:
             periods.append(
                 (
-                    datetime.strptime(i["begin"], "%Y%m%dT%H%M%S").replace(
-                        tzinfo=ZoneInfo("Europe/Paris")
-                    ),
-                    datetime.strptime(i["end"], "%Y%m%dT%H%M%S").replace(
-                        tzinfo=ZoneInfo("Europe/Paris")
-                    ),
+                    _parse_navitia(i["begin"]),
+                    _parse_navitia(i["end"]),
                 )
             )
 
